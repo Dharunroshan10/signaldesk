@@ -9,6 +9,7 @@ const schema = z.object({
   preferences: z.object({
     inApp: z.boolean(),
     email: z.boolean(),
+    webPush: z.boolean().default(true),
     categories: z.object({
       product: z.boolean(),
       billing: z.boolean(),

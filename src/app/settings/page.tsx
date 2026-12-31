@@ -13,6 +13,8 @@ interface WorkspaceSettings {
   webhookSecret: string;
   emailProvider: "sandbox" | "resend" | "smtp";
   emailFrom: string;
+  vapidPublicKey?: string;
+  pushDeviceCount?: number;
   emailConfig: {
     resendApiKey: string;
     smtpHost: string;
@@ -212,6 +214,23 @@ export default function SettingsPage() {
               </div>
             </div>
 
+            <div className="field">
+              <span className="field-label">Web push VAPID public key (100% free, auto-generated)</span>
+              <div className="row-wrap">
+                <input
+                  className="input mono-value"
+                  readOnly
+                  value={ws.vapidPublicKey ?? ""}
+                  style={{ flex: 1 }}
+                  aria-label="VAPID public key"
+                />
+                {ws.vapidPublicKey && <CopyButton value={ws.vapidPublicKey} />}
+              </div>
+              <span className="field-hint">
+                {ws.pushDeviceCount ?? 0} subscribed browser/phone device(s). No Twilio or Meta account required.
+              </span>
+            </div>
+
             <hr className="divider" />
 
             <div className="stack-xs">
@@ -360,6 +379,23 @@ export default function SettingsPage() {
             <button type="submit" className="btn btn-primary" disabled={saving}>
               {saving ? "Saving…" : "Save settings"}
             </button>
+
+            <div className="field">
+              <span className="field-label">Web push VAPID public key (100% free, auto-generated)</span>
+              <div className="row-wrap">
+                <input
+                  className="input mono-value"
+                  readOnly
+                  value={ws.vapidPublicKey ?? ""}
+                  style={{ flex: 1 }}
+                  aria-label="VAPID public key"
+                />
+                {ws.vapidPublicKey && <CopyButton value={ws.vapidPublicKey} />}
+              </div>
+              <span className="field-hint">
+                {ws.pushDeviceCount ?? 0} subscribed browser/phone device(s). No Twilio or Meta account required.
+              </span>
+            </div>
 
             <hr className="divider" />
 

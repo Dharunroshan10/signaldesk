@@ -4,8 +4,9 @@ import { sendEmail } from "./email";
 import { emitBellEvent } from "./events-bus";
 import { isChannelAllowed, parsePreferences } from "./preferences";
 import { renderTemplate } from "./templates";
+import { sendWebPushToUser } from "./web-push";
 
-export type NotificationChannel = "in_app" | "email";
+export type NotificationChannel = "in_app" | "email" | "web_push";
 export type NotificationCategory = "product" | "billing" | "system" | "marketing";
 
 export interface DispatchInput {
@@ -34,7 +35,8 @@ export async function dispatchNotifications(
   input: DispatchInput
 ): Promise<DispatchSummary> {
   const uniqueChannels = Array.from(new Set(input.channels)).filter(
-    (c): c is NotificationChannel => c === "in_app" || c === "email"
+    (c): c is NotificationChannel =>
+      c === "in_app" || c === "email" || c === "web_push"
   );
 
   let attemptedCount = 0;
@@ -185,6 +187,43 @@ export async function dispatchNotifications(
         notificationIds.push(created.id);
 
         if (result.status === "failed") {
+          failedCount += 1;
+        } else {
+          deliveredCount += 1;
+        }
+      } else if (channel === "web_push") {
+        const pushRes = await sendWebPushToUser({
+          workspace: input.workspace,
+          endUserId: user.id,
+          title: renderedTitle,
+          body: renderedBody,
+          category: input.category,
+          actionUrl: renderedActionUrl || null,
+        });
+
+        const created = await prisma.notification.create({
+          data: {
+            workspaceId: input.workspace.id,
+            campaignId: input.campaignId ?? null,
+            endUserId: user.id,
+            channel: "web_push",
+            category: input.category,
+            title: renderedTitle,
+            body: renderedBody,
+            actionUrl: renderedActionUrl || null,
+            status: pushRes.status,
+            providerMessageId: pushRes.providerMessageId ?? null,
+            errorMessage: pushRes.errorMessage ?? null,
+            metadataJson: JSON.stringify({
+              ...(input.metadata ?? {}),
+              sentDevices: pushRes.sentDevices,
+              removedDevices: pushRes.removedDevices,
+            }),
+          },
+        });
+        notificationIds.push(created.id);
+
+        if (pushRes.status === "failed") {
           failedCount += 1;
         } else {
           deliveredCount += 1;

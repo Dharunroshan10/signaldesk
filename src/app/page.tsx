@@ -32,7 +32,7 @@ interface OverviewData {
     activeAutomations: number;
     connectedSources: number;
   };
-  channels: { in_app: number; email: number };
+  channels: { in_app: number; email: number; web_push?: number };
   connectors: Array<{
     id: string;
     type: string;
@@ -102,7 +102,9 @@ export default function OverviewPage() {
     data && data.metrics.totalUsers > 0
       ? Math.round((data.metrics.paidUsers / data.metrics.totalUsers) * 100)
       : 0;
-  const totalCh = data ? data.channels.in_app + data.channels.email : 0;
+  const totalCh = data
+    ? data.channels.in_app + data.channels.email + (data.channels.web_push ?? 0)
+    : 0;
   const inAppPct =
     data && totalCh > 0 ? Math.round((data.channels.in_app / totalCh) * 100) : 0;
   const sourcePct = data ? Math.round((data.metrics.connectedSources / 4) * 100) : 0;
@@ -264,7 +266,7 @@ export default function OverviewPage() {
                   />
                 </div>
                 <span className="stat-note">
-                  {data.channels.in_app} in-app, {data.channels.email} email
+                  {data.channels.in_app} in-app, {data.channels.email} email, {data.channels.web_push ?? 0} push
                 </span>
               </div>
             </div>
@@ -321,7 +323,7 @@ export default function OverviewPage() {
                           <span className="trail-actor">
                             {n.endUser.name || n.endUser.email || n.endUser.externalId}
                           </span>
-                          <span className="chip chip-cool">{n.channel === "in_app" ? "In-app" : "Email"}</span>
+                          <span className="chip chip-cool">{n.channel === "in_app" ? "In-app" : n.channel === "web_push" ? "Web push" : "Email"}</span>
                           <span className={statusChipClass(n.status)}>
                             {n.status.replace(/_/g, " ")}
                           </span>

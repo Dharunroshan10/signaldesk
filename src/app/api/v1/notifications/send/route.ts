@@ -11,7 +11,7 @@ import { filterUsersBySegment } from "@/lib/segments";
 const sendSchema = z.object({
   userId: z.string().optional(),
   segmentId: z.string().optional(),
-  channels: z.array(z.enum(["in_app", "email"])).min(1).default(["in_app"]),
+  channels: z.array(z.enum(["in_app", "email", "web_push"])).min(1).default(["in_app"]),
   category: z.enum(["product", "billing", "system", "marketing"]).default("product"),
   title: z.string().min(1),
   body: z.string().min(1),

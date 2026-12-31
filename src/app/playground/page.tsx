@@ -26,6 +26,7 @@ interface WidgetNotif {
 interface WidgetPrefs {
   inApp: boolean;
   email: boolean;
+  webPush?: boolean;
   categories: { product: boolean; billing: boolean; system: boolean; marketing: boolean };
 }
 
@@ -38,8 +39,11 @@ export default function PlaygroundPage() {
   const [prefs, setPrefs] = useState<WidgetPrefs>({
     inApp: true,
     email: true,
+    webPush: true,
     categories: { product: true, billing: true, system: true, marketing: true },
   });
+  const [alsoSendPush, setAlsoSendPush] = useState(false);
+  const [pushStatus, setPushStatus] = useState<string | null>(null);
   const [bellOpen, setBellOpen] = useState(true);
   const [bellTab, setBellTab] = useState<"inbox" | "prefs">("inbox");
   const [streamStatus, setStreamStatus] = useState("idle");
@@ -126,6 +130,55 @@ export default function PlaygroundPage() {
     });
   }
 
+  async function enableBrowserPush() {
+    if (!publicKey || !selectedExtId) return;
+    setPushStatus("Requesting permission…");
+    try {
+      if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
+        setPushStatus("Browser does not support Web Push.");
+        return;
+      }
+      const perm = await Notification.requestPermission();
+      if (perm !== "granted") {
+        setPushStatus("Notification permission denied.");
+        return;
+      }
+      const vapidRes = await fetch(
+        `/api/v1/widget/push/vapid-key?publicKey=${encodeURIComponent(publicKey)}`
+      );
+      const { vapidPublicKey } = await vapidRes.json();
+      if (!vapidPublicKey) throw new Error("Missing VAPID key");
+
+      const padding = "=".repeat((4 - (vapidPublicKey.length % 4)) % 4);
+      const base64 = (vapidPublicKey + padding).replace(/-/g, "+").replace(/_/g, "/");
+      const rawData = window.atob(base64);
+      const appServerKey = new Uint8Array(rawData.length);
+      for (let i = 0; i < rawData.length; i++) appServerKey[i] = rawData.charCodeAt(i);
+
+      await navigator.serviceWorker.register("/sw.js");
+      const reg = await navigator.serviceWorker.ready;
+      const sub = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: appServerKey,
+      });
+
+      const saveRes = await fetch("/api/v1/widget/push/subscribe", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          publicKey,
+          userId: selectedExtId,
+          subscription: sub.toJSON(),
+        }),
+      });
+      if (!saveRes.ok) throw new Error("Failed to save subscription");
+      setPushStatus("Subscribed! Enable 'Also send Web Push' below to test.");
+      setAlsoSendPush(true);
+    } catch (err) {
+      setPushStatus(err instanceof Error ? err.message : "Push setup failed");
+    }
+  }
+
   async function sendInstant(e: React.FormEvent) {
     e.preventDefault();
     const targetUser = users.find((u) => u.externalId === selectedExtId);
@@ -133,6 +186,7 @@ export default function PlaygroundPage() {
     setSending(true);
     setFeedback(null);
     try {
+      const channels = ["in_app", ...(alsoSendPush ? ["web_push"] : [])];
       const res = await fetch("/api/campaigns", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -140,7 +194,7 @@ export default function PlaygroundPage() {
           name: `Playground: ${title}`,
           audienceType: "user",
           endUserId: targetUser.id,
-          channels: ["in_app"],
+          channels,
           category,
           title,
           body,
@@ -149,9 +203,7 @@ export default function PlaygroundPage() {
       const json = await res.json();
       if (res.ok) {
         setFeedback(
-          json.summary.skippedCount > 0
-            ? "Skipped because this user muted that channel or category."
-            : "Pushed live over SSE to the Bell widget."
+          `Dispatched: ${json.summary.deliveredCount} delivered, ${json.summary.skippedCount} skipped, ${json.summary.failedCount} failed.`
         );
         await fetchWidget();
       }
@@ -342,6 +394,23 @@ export default function PlaygroundPage() {
                       />
                       <span>Email notifications</span>
                     </label>
+                    <label className="switch">
+                      <input
+                        type="checkbox"
+                        checked={prefs.webPush !== false}
+                        onChange={(e) => savePrefs({ ...prefs, webPush: e.target.checked })}
+                      />
+                      <span>Phone / browser push</span>
+                    </label>
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      disabled={!selectedExtId}
+                      onClick={enableBrowserPush}
+                    >
+                      Enable browser push
+                    </button>
+                    {pushStatus && <span className="field-hint">{pushStatus}</span>}
                     <hr className="divider" />
                     {(["product", "billing", "system", "marketing"] as const).map((cat) => (
                       <label key={cat} className="switch">
@@ -407,6 +476,14 @@ export default function PlaygroundPage() {
                   onChange={(e) => setBody(e.target.value)}
                 />
               </div>
+              <label className="switch">
+                <input
+                  type="checkbox"
+                  checked={alsoSendPush}
+                  onChange={(e) => setAlsoSendPush(e.target.checked)}
+                />
+                <span>Also send Web Push (phone/desktop banner)</span>
+              </label>
               <button type="submit" className="btn btn-primary" disabled={sending || !selectedExtId}>
                 <Send size={14} aria-hidden="true" />
                 <span>{sending ? "Pushing…" : "Push to bell now"}</span>

@@ -9,7 +9,7 @@ const createRuleSchema = z.object({
   enabled: z.boolean().default(true),
   triggerEvent: z.string().min(1),
   segmentId: z.string().optional().nullable(),
-  channels: z.array(z.enum(["in_app", "email"])).min(1),
+  channels: z.array(z.enum(["in_app", "email", "web_push"])).min(1),
   category: z.enum(["product", "billing", "system", "marketing"]).default("system"),
   titleTemplate: z.string().min(1),
   bodyTemplate: z.string().min(1),

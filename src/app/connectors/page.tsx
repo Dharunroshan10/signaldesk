@@ -218,7 +218,7 @@ await fetch("${origin}/api/v1/events/track", {
           </p>
           <pre className="code-block">{oneTagSnippet}</pre>
           <span className="field-hint">
-            Optional: <code>data-user-id</code>, <code>data-user-email</code>, <code>data-user-name</code>, <code>data-plan</code>, <code>data-container=&quot;#my-bell&quot;</code>. Track events via <code>window.SignalDeskBell.track(&quot;event_name&quot;)</code>.
+            Optional: <code>data-user-id</code>, <code>data-user-email</code>, <code>data-user-name</code>, <code>data-plan</code>, <code>data-container=&quot;#my-bell&quot;</code>. Track events via <code>window.SignalDeskBell.track(&quot;event_name&quot;)</code>. For free phone/desktop lock-screen push alerts, place <a href="/api/sdk/sw.js" target="_blank" rel="noreferrer" style={{ color: "var(--color-cool)" }}><code>sw.js</code></a> at your site root (<code>/sw.js</code>) and call <code>window.SignalDeskBell.enablePush()</code>.
           </span>
         </div>
       </section>

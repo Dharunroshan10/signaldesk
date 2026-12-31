@@ -135,6 +135,7 @@ function LogsContent() {
                   <option value="">All channels</option>
                   <option value="in_app">In-app</option>
                   <option value="email">Email</option>
+                  <option value="web_push">Web push</option>
                 </select>
                 <select
                   className="select"
@@ -185,7 +186,7 @@ function LogsContent() {
                         </div>
                       </td>
                       <td>{n.endUser.name || n.endUser.email || n.endUser.externalId}</td>
-                      <td><span className="chip chip-cool">{n.channel === "in_app" ? "In-app" : "Email"}</span></td>
+                      <td><span className="chip chip-cool">{n.channel === "in_app" ? "In-app" : n.channel === "web_push" ? "Web push" : "Email"}</span></td>
                       <td><span className={statusChipClass(n.status)}>{n.status.replace(/_/g, " ")}</span></td>
                       <td className="measured">{formatTimestamp(n.createdAt)}</td>
                     </tr>

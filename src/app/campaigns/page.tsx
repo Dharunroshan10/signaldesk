@@ -1,6 +1,6 @@
 "use client";
 
-import { Bell, Mail, Send } from "lucide-react";
+import { Bell, Mail, Send, Smartphone } from "lucide-react";
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { formatRelativeTime } from "@/lib/format";
@@ -54,6 +54,7 @@ function CampaignsContent() {
   const [endUserId, setEndUserId] = useState("");
   const [inApp, setInApp] = useState(true);
   const [email, setEmail] = useState(true);
+  const [webPush, setWebPush] = useState(false);
   const [category, setCategory] = useState<"product" | "billing" | "system" | "marketing">("product");
   const [name, setName] = useState("");
   const [title, setTitle] = useState("New update for {{plan}} plans");
@@ -105,7 +106,11 @@ function CampaignsContent() {
     e.preventDefault();
     setError(null);
     setFeedback(null);
-    const channels = [...(inApp ? ["in_app"] : []), ...(email ? ["email"] : [])];
+    const channels = [
+      ...(inApp ? ["in_app"] : []),
+      ...(email ? ["email"] : []),
+      ...(webPush ? ["web_push"] : []),
+    ];
     if (channels.length === 0) {
       setError("Select at least one delivery channel.");
       return;
@@ -246,6 +251,11 @@ function CampaignsContent() {
                 <input type="checkbox" checked={email} onChange={(e) => setEmail(e.target.checked)} />
                 <Mail size={14} aria-hidden="true" />
                 <span>Email</span>
+              </label>
+              <label className="switch">
+                <input type="checkbox" checked={webPush} onChange={(e) => setWebPush(e.target.checked)} />
+                <Smartphone size={14} aria-hidden="true" />
+                <span>Web push (phone/desktop)</span>
               </label>
             </div>
 

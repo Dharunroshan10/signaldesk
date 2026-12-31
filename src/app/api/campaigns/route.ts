@@ -13,7 +13,7 @@ const createCampaignSchema = z.object({
   audienceType: z.enum(["all", "segment", "user"]).default("all"),
   segmentId: z.string().optional().nullable(),
   endUserId: z.string().optional().nullable(),
-  channels: z.array(z.enum(["in_app", "email"])).min(1),
+  channels: z.array(z.enum(["in_app", "email", "web_push"])).min(1),
   category: z.enum(["product", "billing", "system", "marketing"]).default("product"),
   title: z.string().min(1),
   body: z.string().min(1),

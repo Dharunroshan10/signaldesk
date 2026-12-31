@@ -50,6 +50,7 @@ export default function AutomationsPage() {
     category: "product",
     inApp: true,
     email: false,
+    webPush: false,
     titleTemplate: "Your job finished, {{name}}",
     bodyTemplate: "Result is ready in your {{plan}} workspace.",
     actionUrlTemplate: "/jobs",
@@ -103,6 +104,7 @@ export default function AutomationsPage() {
     const channels = [
       ...(form.inApp ? ["in_app"] : []),
       ...(form.email ? ["email"] : []),
+      ...(form.webPush ? ["web_push"] : []),
     ];
     if (channels.length === 0) {
       setError("Pick at least one channel.");
@@ -254,7 +256,7 @@ export default function AutomationsPage() {
                       <div className="row-wrap">
                         {r.channels.map((ch) => (
                           <span key={ch} className="chip">
-                            {ch === "in_app" ? "In-app" : "Email"}
+                            {ch === "in_app" ? "In-app" : ch === "web_push" ? "Web push" : "Email"}
                           </span>
                         ))}
                       </div>
@@ -364,6 +366,14 @@ export default function AutomationsPage() {
                     onChange={(e) => setForm({ ...form, email: e.target.checked })}
                   />
                   <span>Email</span>
+                </label>
+                <label className="switch">
+                  <input
+                    type="checkbox"
+                    checked={form.webPush}
+                    onChange={(e) => setForm({ ...form, webPush: e.target.checked })}
+                  />
+                  <span>Web push</span>
                 </label>
               </div>
               <div className="field">

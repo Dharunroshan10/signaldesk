@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getDefaultWorkspace, prisma } from "@/lib/db";
 import { parseJsonSafe } from "@/lib/segments";
+import { ensureVapidKeys } from "@/lib/web-push";
 
 const patchSettingsSchema = z.object({
   name: z.string().min(1).optional(),
@@ -22,6 +23,10 @@ const patchSettingsSchema = z.object({
 export async function GET() {
   try {
     const workspace = await getDefaultWorkspace();
+    const vapid = await ensureVapidKeys(workspace);
+    const pushDeviceCount = await prisma.pushSubscription.count({
+      where: { workspaceId: workspace.id },
+    });
     const emailConfig = parseJsonSafe<Record<string, unknown>>(
       workspace.emailConfigJson,
       {}
@@ -36,6 +41,8 @@ export async function GET() {
         webhookSecret: workspace.webhookSecret,
         emailProvider: workspace.emailProvider,
         emailFrom: workspace.emailFrom,
+        vapidPublicKey: vapid.publicKey,
+        pushDeviceCount,
         emailConfig: {
           resendApiKey: emailConfig.resendApiKey ?? "",
           smtpHost: emailConfig.smtpHost ?? "",

@@ -3,6 +3,7 @@ import { parseJsonSafe } from "./segments";
 export interface UserPreferences {
   inApp: boolean;
   email: boolean;
+  webPush: boolean;
   categories: {
     product: boolean;
     billing: boolean;
@@ -14,6 +15,7 @@ export interface UserPreferences {
 export const DEFAULT_PREFERENCES: UserPreferences = {
   inApp: true,
   email: true,
+  webPush: true,
   categories: {
     product: true,
     billing: true,
@@ -27,6 +29,7 @@ export function parsePreferences(json: string | null | undefined): UserPreferenc
   return {
     inApp: raw.inApp !== false,
     email: raw.email !== false,
+    webPush: raw.webPush !== false,
     categories: {
       product: raw.categories?.product !== false,
       billing: raw.categories?.billing !== false,
@@ -38,7 +41,7 @@ export function parsePreferences(json: string | null | undefined): UserPreferenc
 
 export function isChannelAllowed(
   prefs: UserPreferences,
-  channel: "in_app" | "email",
+  channel: "in_app" | "email" | "web_push",
   category: string
 ): { allowed: boolean; reason?: string } {
   if (channel === "in_app" && !prefs.inApp) {
@@ -46,6 +49,9 @@ export function isChannelAllowed(
   }
   if (channel === "email" && !prefs.email) {
     return { allowed: false, reason: "User muted email notifications" };
+  }
+  if (channel === "web_push" && !prefs.webPush) {
+    return { allowed: false, reason: "User muted browser/phone push notifications" };
   }
   const cat = category as keyof UserPreferences["categories"];
   if (cat in prefs.categories && prefs.categories[cat] === false) {

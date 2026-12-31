@@ -9,7 +9,7 @@ const patchRuleSchema = z.object({
   enabled: z.boolean().optional(),
   triggerEvent: z.string().min(1).optional(),
   segmentId: z.string().optional().nullable(),
-  channels: z.array(z.enum(["in_app", "email"])).min(1).optional(),
+  channels: z.array(z.enum(["in_app", "email", "web_push"])).min(1).optional(),
   category: z.enum(["product", "billing", "system", "marketing"]).optional(),
   titleTemplate: z.string().min(1).optional(),
   bodyTemplate: z.string().min(1).optional(),

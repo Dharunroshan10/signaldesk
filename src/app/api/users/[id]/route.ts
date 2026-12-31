@@ -16,6 +16,7 @@ const patchUserSchema = z.object({
     .object({
       inApp: z.boolean(),
       email: z.boolean(),
+      webPush: z.boolean().default(true),
       categories: z.object({
         product: z.boolean(),
         billing: z.boolean(),
@@ -57,6 +58,7 @@ export async function GET(
         preferences: parseJsonSafe(user.preferencesJson, {
           inApp: true,
           email: true,
+          webPush: true,
           categories: { product: true, billing: true, system: true, marketing: true },
         }),
       },

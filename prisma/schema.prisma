@@ -14,18 +14,22 @@ model Workspace {
   publicKey       String           @unique
   secretKey       String           @unique
   webhookSecret   String
-  emailProvider   String           @default("sandbox") // sandbox | resend | smtp
-  emailFrom       String           @default("notifications@example.com")
-  emailConfigJson String           @default("{}")
-  createdAt       DateTime         @default(now())
-  updatedAt       DateTime         @updatedAt
-  connectors      Connector[]
-  endUsers        EndUser[]
-  segments        Segment[]
-  eventLogs       EventLog[]
-  automations     AutomationRule[]
-  campaigns       Campaign[]
-  notifications   Notification[]
+  emailProvider     String             @default("sandbox") // sandbox | resend | smtp
+  emailFrom         String             @default("notifications@example.com")
+  emailConfigJson   String             @default("{}")
+  vapidPublicKey    String?
+  vapidPrivateKey   String?
+  vapidSubject      String             @default("mailto:notifications@example.com")
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  connectors        Connector[]
+  endUsers          EndUser[]
+  segments          Segment[]
+  eventLogs         EventLog[]
+  automations       AutomationRule[]
+  campaigns         Campaign[]
+  notifications     Notification[]
+  pushSubscriptions PushSubscription[]
 }
 
 model Connector {
@@ -58,13 +62,14 @@ model EndUser {
   credits         Int?
   tagsJson        String         @default("[]")
   attributesJson  String         @default("{}")
-  preferencesJson String         @default("{\"inApp\":true,\"email\":true,\"categories\":{\"product\":true,\"billing\":true,\"system\":true,\"marketing\":true}}")
-  lastActiveAt    DateTime?
-  createdAt       DateTime       @default(now())
-  updatedAt       DateTime       @updatedAt
-  workspace       Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  eventLogs       EventLog[]
-  notifications   Notification[]
+  preferencesJson   String             @default("{\"inApp\":true,\"email\":true,\"webPush\":true,\"categories\":{\"product\":true,\"billing\":true,\"system\":true,\"marketing\":true}}")
+  lastActiveAt      DateTime?
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  workspace         Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  eventLogs         EventLog[]
+  notifications     Notification[]
+  pushSubscriptions PushSubscription[]
 
   @@unique([workspaceId, externalId])
   @@index([workspaceId, plan])
@@ -162,7 +167,7 @@ model Notification {
   workspaceId       String
   campaignId        String?
   endUserId         String
-  channel           String // in_app | email
+  channel           String // in_app | email | web_push
   category          String    @default("product") // product | billing | system | marketing
   title             String
   body              String
@@ -181,4 +186,20 @@ model Notification {
   @@index([workspaceId, endUserId, channel, createdAt])
   @@index([workspaceId, status, createdAt])
   @@index([campaignId])
+}
+
+model PushSubscription {
+  id          String    @id @default(cuid())
+  workspaceId String
+  endUserId   String
+  endpoint    String    @unique
+  p256dh      String
+  auth        String
+  userAgent   String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  endUser     EndUser   @relation(fields: [endUserId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, endUserId])
 }

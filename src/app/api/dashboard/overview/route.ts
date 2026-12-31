@@ -77,6 +77,7 @@ export async function GET() {
       (statusCounts.sandbox_captured ?? 0);
     const inAppDelivered = notificationsByChannel.find((c) => c.channel === "in_app")?._count._all ?? 0;
     const emailDelivered = notificationsByChannel.find((c) => c.channel === "email")?._count._all ?? 0;
+    const pushDelivered = notificationsByChannel.find((c) => c.channel === "web_push")?._count._all ?? 0;
 
     const inAppReadCount = await prisma.notification.count({
       where: {
@@ -117,6 +118,7 @@ export async function GET() {
       channels: {
         in_app: inAppDelivered,
         email: emailDelivered,
+        web_push: pushDelivered,
       },
       connectors,
       recentNotifications,

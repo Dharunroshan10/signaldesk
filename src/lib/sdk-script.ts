@@ -150,6 +150,8 @@ export function getBellSdkScript(): string {
         bodyHtml = '<div class="sd-prefs">'
           + '<label class="sd-pref-row"><span>In-app notifications</span><input type="checkbox" data-pref="inApp" ' + (p.inApp ? "checked" : "") + "></label>"
           + '<label class="sd-pref-row"><span>Email notifications</span><input type="checkbox" data-pref="email" ' + (p.email ? "checked" : "") + "></label>"
+          + '<label class="sd-pref-row"><span>Phone / browser push</span><input type="checkbox" data-pref="webPush" ' + (p.webPush !== false ? "checked" : "") + "></label>"
+          + '<button type="button" class="sd-link active" style="text-align:center;padding:8px;border:1px solid #284266;margin-top:2px;" data-act="enable-push">Enable phone / browser alerts</button>'
           + '<label class="sd-pref-row"><span>Product updates</span><input type="checkbox" data-pref="cat:product" ' + (p.categories.product ? "checked" : "") + "></label>"
           + '<label class="sd-pref-row"><span>Billing alerts</span><input type="checkbox" data-pref="cat:billing" ' + (p.categories.billing ? "checked" : "") + "></label>"
           + '<label class="sd-pref-row"><span>System alerts</span><input type="checkbox" data-pref="cat:system" ' + (p.categories.system ? "checked" : "") + "></label>"
@@ -196,6 +198,9 @@ export function getBellSdkScript(): string {
       shadow.querySelectorAll('[data-act="archive"]').forEach(function (el) {
         el.addEventListener("click", function () { updateStatus(el.getAttribute("data-id"), "archived"); });
       });
+      var pushBtn = shadow.querySelector('[data-act="enable-push"]');
+      if (pushBtn) pushBtn.addEventListener("click", function () { enablePush(cfg.swPath || "/sw.js"); });
+
       shadow.querySelectorAll("[data-pref]").forEach(function (el) {
         el.addEventListener("change", function () {
           var key = el.getAttribute("data-pref");
@@ -237,6 +242,65 @@ export function getBellSdkScript(): string {
           properties: properties || {}
         })
       }).catch(function (err) { console.error("[SignalDesk] track failed:", err); });
+    }
+
+    function urlBase64ToUint8Array(base64String) {
+      var padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+      var base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+      var rawData = window.atob(base64);
+      var outputArray = new Uint8Array(rawData.length);
+      for (var i = 0; i < rawData.length; ++i) outputArray[i] = rawData.charCodeAt(i);
+      return outputArray;
+    }
+
+    function enablePush(swPath) {
+      if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
+        return Promise.reject(new Error("Web Push is not supported in this browser."));
+      }
+      return Notification.requestPermission().then(function (perm) {
+        if (perm !== "granted") throw new Error("Notification permission denied.");
+        return fetch(apiBase + "/api/v1/widget/push/vapid-key?publicKey=" + encodeURIComponent(publicKey))
+          .then(function (r) { return r.json(); })
+          .then(function (data) {
+            if (!data.vapidPublicKey) throw new Error("Missing VAPID key.");
+            return navigator.serviceWorker.register(swPath || "/sw.js").then(function (reg) {
+              return navigator.serviceWorker.ready.then(function () {
+                return reg.pushManager.subscribe({
+                  userVisibleOnly: true,
+                  applicationServerKey: urlBase64ToUint8Array(data.vapidPublicKey)
+                });
+              });
+            });
+          })
+          .then(function (sub) {
+            return fetch(apiBase + "/api/v1/widget/push/subscribe", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                publicKey: publicKey,
+                userId: userId,
+                subscription: sub.toJSON()
+              })
+            }).then(function (r) { return r.json(); });
+          });
+      });
+    }
+
+    function disablePush() {
+      if (!("serviceWorker" in navigator)) return Promise.resolve({ ok: true });
+      return navigator.serviceWorker.ready.then(function (reg) {
+        return reg.pushManager.getSubscription().then(function (sub) {
+          if (!sub) return { ok: true };
+          var endpoint = sub.endpoint;
+          return sub.unsubscribe().then(function () {
+            return fetch(apiBase + "/api/v1/widget/push/unsubscribe", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ publicKey: publicKey, endpoint: endpoint })
+            }).then(function (r) { return r.json(); });
+          });
+        });
+      });
     }
 
     function fetchNotifications() {
@@ -298,6 +362,8 @@ export function getBellSdkScript(): string {
       refresh: fetchNotifications,
       identify: identify,
       track: track,
+      enablePush: enablePush,
+      disablePush: disablePush,
       destroy: function () { if (es) es.close(); }
     };
     return activeInstance;
@@ -307,6 +373,8 @@ export function getBellSdkScript(): string {
     init: init,
     identify: function (profile) { return activeInstance ? activeInstance.identify(profile) : null; },
     track: function (eventName, props) { return activeInstance ? activeInstance.track(eventName, props) : null; },
+    enablePush: function (swPath) { return activeInstance ? activeInstance.enablePush(swPath) : null; },
+    disablePush: function () { return activeInstance ? activeInstance.disablePush() : null; },
     getUserId: function () { return activeInstance ? activeInstance.userId : null; }
   };
 
