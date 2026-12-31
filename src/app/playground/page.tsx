@@ -239,7 +239,7 @@ export default function PlaygroundPage() {
             )}
 
             {bellOpen && (
-              <div className="panel" style={{ maxWidth: "460px" }}>
+              <div className="panel" style={{ maxWidth: "460px", width: "100%", marginLeft: "auto" }}>
                 <div className="panel-head">
                   <span className="panel-title">Notifications ({unreadCount} unread)</span>
                   <div className="row-wrap">

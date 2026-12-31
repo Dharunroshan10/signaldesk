@@ -1,5 +1,18 @@
 "use client";
 
+import {
+  Activity,
+  Cable,
+  CheckCircle2,
+  Code2,
+  CreditCard,
+  Database,
+  Flame,
+  MailCheck,
+  Send,
+  Users,
+  Zap,
+} from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { formatMoney, formatRelativeTime, statusChipClass } from "@/lib/format";
@@ -48,6 +61,19 @@ interface OverviewData {
   }>;
 }
 
+function connectorIcon(type: string) {
+  switch (type) {
+    case "supabase":
+      return Database;
+    case "firebase":
+      return Flame;
+    case "stripe":
+      return CreditCard;
+    default:
+      return Code2;
+  }
+}
+
 export default function OverviewPage() {
   const [data, setData] = useState<OverviewData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -72,21 +98,36 @@ export default function OverviewPage() {
     load();
   }, []);
 
+  const paidPct =
+    data && data.metrics.totalUsers > 0
+      ? Math.round((data.metrics.paidUsers / data.metrics.totalUsers) * 100)
+      : 0;
+  const totalCh = data ? data.channels.in_app + data.channels.email : 0;
+  const inAppPct =
+    data && totalCh > 0 ? Math.round((data.channels.in_app / totalCh) * 100) : 0;
+  const sourcePct = data ? Math.round((data.metrics.connectedSources / 4) * 100) : 0;
+  const isFresh =
+    data &&
+    data.metrics.totalUsers === 0 &&
+    data.metrics.totalNotifications === 0;
+
   return (
     <>
       <div className="page-header">
         <div className="page-header-copy">
-          <h1>Notification operations</h1>
+          <h1>Overview</h1>
           <p className="page-subtitle">
-            Synced user records, delivery health, and live backend events for your workspace.
+            Real-time notification delivery, audience health, and connected backend telemetry.
           </p>
         </div>
         <div className="row-wrap">
           <Link href="/connectors" className="btn">
-            Configure backends
+            <Cable size={14} aria-hidden="true" />
+            <span>Connect app</span>
           </Link>
           <Link href="/campaigns" className="btn btn-primary">
-            Compose broadcast
+            <Send size={14} aria-hidden="true" />
+            <span>New notification</span>
           </Link>
         </div>
       </div>
@@ -110,48 +151,167 @@ export default function OverviewPage() {
 
       {data && (
         <>
+          {isFresh && (
+            <section className="setup-banner" aria-label="Getting started">
+              <div className="row-between">
+                <div className="stack-xs" style={{ gap: "2px" }}>
+                  <h2 style={{ fontSize: "var(--text-lg)", fontWeight: 600 }}>
+                    Connect your first app
+                  </h2>
+                  <p className="page-subtitle">
+                    Paste one script tag for a frontend-only site, or plug in Supabase, Firebase, or Stripe webhooks.
+                  </p>
+                </div>
+                <span className="chip chip-cool">Ready to integrate</span>
+              </div>
+              <div className="setup-grid">
+                <Link href="/connectors" className="setup-step">
+                  <div className="stack-xs">
+                    <span className="setup-step-num">01</span>
+                    <span className="setup-step-title">Connect a source</span>
+                    <span className="setup-step-desc">
+                      Use the 1-tag web SDK or configure Supabase, Firebase, or Stripe webhooks.
+                    </span>
+                  </div>
+                  <span className="btn btn-sm" style={{ alignSelf: "flex-start" }}>
+                    Open connectors
+                  </span>
+                </Link>
+                <Link href="/segments" className="setup-step">
+                  <div className="stack-xs">
+                    <span className="setup-step-num">02</span>
+                    <span className="setup-step-title">Build segments</span>
+                    <span className="setup-step-desc">
+                      Group paid users, trial accounts, or zero-credit users with AND/OR rules.
+                    </span>
+                  </div>
+                  <span className="btn btn-sm" style={{ alignSelf: "flex-start" }}>
+                    Create segment
+                  </span>
+                </Link>
+                <Link href="/campaigns" className="setup-step">
+                  <div className="stack-xs">
+                    <span className="setup-step-num">03</span>
+                    <span className="setup-step-title">Send notification</span>
+                    <span className="setup-step-desc">
+                      Deliver targeted messages through the live Bell widget or email.
+                    </span>
+                  </div>
+                  <span className="btn btn-sm" style={{ alignSelf: "flex-start" }}>
+                    Compose message
+                  </span>
+                </Link>
+              </div>
+            </section>
+          )}
+
           <section className="panel-grid stat-strip" aria-label="Workspace metrics">
             <div className="stat-cell">
-              <span className="stat-label">Synced users</span>
-              <span className="stat-value">{data.metrics.totalUsers}</span>
-              <span className="stat-note">{data.metrics.paidUsers} paid active</span>
+              <div className="stat-head">
+                <span className="stat-label">Synced users</span>
+                <span className="stat-icon" aria-hidden="true">
+                  <Users size={14} />
+                </span>
+              </div>
+              <div className="stack-xs" style={{ gap: "4px" }}>
+                <span className="stat-value">{data.metrics.totalUsers}</span>
+                <div className="meter-track" aria-hidden="true">
+                  <div
+                    className="meter-fill meter-fill-ok"
+                    style={{ transform: `scaleX(${paidPct / 100})` }}
+                  />
+                </div>
+                <span className="stat-note">
+                  {data.metrics.paidUsers} paid active ({paidPct}%)
+                </span>
+              </div>
             </div>
+
             <div className="stat-cell">
-              <span className="stat-label">Active MRR</span>
-              <span className="stat-value">{formatMoney(data.metrics.mrrCents)}</span>
-              <span className="stat-note">{data.metrics.connectedSources} connected sources</span>
+              <div className="stat-head">
+                <span className="stat-label">Active MRR</span>
+                <span className="stat-icon" aria-hidden="true">
+                  <CreditCard size={14} />
+                </span>
+              </div>
+              <div className="stack-xs" style={{ gap: "4px" }}>
+                <span className="stat-value">{formatMoney(data.metrics.mrrCents)}</span>
+                <div className="meter-track" aria-hidden="true">
+                  <div
+                    className="meter-fill meter-fill-cool"
+                    style={{ transform: `scaleX(${sourcePct / 100})` }}
+                  />
+                </div>
+                <span className="stat-note">
+                  {data.metrics.connectedSources} of 4 sources connected
+                </span>
+              </div>
             </div>
+
             <div className="stat-cell">
-              <span className="stat-label">Delivered messages</span>
-              <span className="stat-value">{data.metrics.deliveredTotal}</span>
-              <span className="stat-note">
-                {data.channels.in_app} in-app, {data.channels.email} email
-              </span>
+              <div className="stat-head">
+                <span className="stat-label">Delivered</span>
+                <span className="stat-icon" aria-hidden="true">
+                  <MailCheck size={14} />
+                </span>
+              </div>
+              <div className="stack-xs" style={{ gap: "4px" }}>
+                <span className="stat-value">{data.metrics.deliveredTotal}</span>
+                <div className="meter-track" aria-hidden="true">
+                  <div
+                    className="meter-fill meter-fill-cool"
+                    style={{ transform: `scaleX(${inAppPct / 100})` }}
+                  />
+                </div>
+                <span className="stat-note">
+                  {data.channels.in_app} in-app, {data.channels.email} email
+                </span>
+              </div>
             </div>
+
             <div className="stat-cell">
-              <span className="stat-label">In-app read rate</span>
-              <span className="stat-value">{data.metrics.readRate}%</span>
-              <span className="stat-note">
-                {data.metrics.readCount} read, {data.metrics.activeAutomations} rules live
-              </span>
+              <div className="stat-head">
+                <span className="stat-label">In-app read rate</span>
+                <span className="stat-icon" aria-hidden="true">
+                  <Activity size={14} />
+                </span>
+              </div>
+              <div className="stack-xs" style={{ gap: "4px" }}>
+                <span className="stat-value">{data.metrics.readRate}%</span>
+                <div className="meter-track" aria-hidden="true">
+                  <div
+                    className="meter-fill"
+                    style={{ transform: `scaleX(${data.metrics.readRate / 100})` }}
+                  />
+                </div>
+                <span className="stat-note">
+                  {data.metrics.readCount} read, {data.metrics.activeAutomations} rules live
+                </span>
+              </div>
             </div>
           </section>
 
           <div className="split-aside">
             <section className="panel">
               <div className="panel-head">
-                <span className="panel-title">Delivery trail</span>
+                <span className="panel-title">Delivery stream</span>
                 <Link href="/logs" className="btn btn-ghost btn-sm">
-                  View all logs
+                  View logs
                 </Link>
               </div>
               <div className="panel-pad">
                 {data.recentNotifications.length === 0 ? (
                   <div className="state-box">
-                    <span>No notifications delivered yet.</span>
-                    <Link href="/campaigns" className="btn btn-primary btn-sm">
-                      Send first notification
-                    </Link>
+                    <CheckCircle2 size={20} aria-hidden="true" style={{ color: "var(--color-muted)" }} />
+                    <span>No notifications delivered yet. Once you connect your app and send a message, delivery status appears here live.</span>
+                    <div className="row-wrap">
+                      <Link href="/playground" className="btn btn-sm">
+                        Open playground
+                      </Link>
+                      <Link href="/campaigns" className="btn btn-primary btn-sm">
+                        Send first notification
+                      </Link>
+                    </div>
                   </div>
                 ) : (
                   <div className="trail-list">
@@ -179,50 +339,48 @@ export default function OverviewPage() {
             <div className="stack-md">
               <section className="panel">
                 <div className="panel-head">
-                  <span className="panel-title">Connected backends</span>
+                  <span className="panel-title">Integrations</span>
                   <Link href="/connectors" className="btn btn-ghost btn-sm">
-                    Manage
+                    Configure
                   </Link>
                 </div>
-                <div className="table-wrap">
-                  <table className="data-table">
-                    <thead>
-                      <tr>
-                        <th>Source</th>
-                        <th>Status</th>
-                        <th>Events</th>
-                        <th>Last sync</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {data.connectors.map((c) => (
-                        <tr key={c.id}>
-                          <td style={{ color: "var(--color-ink)", fontWeight: 500 }}>{c.name}</td>
-                          <td>
-                            <span className={statusChipClass(c.status)}>
-                              {c.status.replace(/_/g, " ")}
+                <div className="panel-pad integration-grid">
+                  {data.connectors.map((c) => {
+                    const Icon = connectorIcon(c.type);
+                    return (
+                      <Link key={c.id} href="/connectors" className="integration-tile">
+                        <div className="nav-link-inner">
+                          <span className="stat-icon" aria-hidden="true">
+                            <Icon size={14} />
+                          </span>
+                          <div className="stack-xs" style={{ gap: "2px" }}>
+                            <span style={{ fontSize: "var(--text-sm)", fontWeight: 500, color: "var(--color-ink)" }}>
+                              {c.type === "custom_api" ? "Web / API" : c.name}
                             </span>
-                          </td>
-                          <td className="mono-value">{c.eventsReceived}</td>
-                          <td className="measured">{formatRelativeTime(c.lastSyncedAt)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                            <span className="measured">{c.eventsReceived} events</span>
+                          </div>
+                        </div>
+                        <span className={statusChipClass(c.status)}>
+                          {c.status === "connected" ? "live" : "idle"}
+                        </span>
+                      </Link>
+                    );
+                  })}
                 </div>
               </section>
 
               <section className="panel">
                 <div className="panel-head">
-                  <span className="panel-title">Recent backend events</span>
+                  <span className="panel-title">Recent events</span>
                   <Link href="/automations" className="btn btn-ghost btn-sm">
-                    Rules
+                    <Zap size={13} aria-hidden="true" />
+                    <span>Rules</span>
                   </Link>
                 </div>
                 <div className="panel-pad">
                   {data.recentEvents.length === 0 ? (
-                    <div className="state-box">
-                      <span>No events ingested yet.</span>
+                    <div className="state-box" style={{ padding: "var(--space-md) 0" }}>
+                      <span>No webhook or SDK events received yet.</span>
                       <Link href="/connectors" className="btn btn-sm">
                         Send test webhook
                       </Link>

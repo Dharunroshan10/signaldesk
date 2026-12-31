@@ -48,20 +48,20 @@ export function buildEmailHtml(params: {
       : null;
 
   const cta = safeUrl
-    ? `<p style="margin:24px 0 0;"><a href="${safeUrl}" style="display:inline-block;padding:10px 18px;border-radius:8px;background:#3c5ce5;color:#ffffff;text-decoration:none;font-weight:500;font-size:14px;">Open details</a></p>`
+    ? `<p style="margin:24px 0 0;"><a href="${safeUrl}" style="display:inline-block;padding:10px 18px;border-radius:8px;background:#f4f4f6;color:#09090b;text-decoration:none;font-weight:600;font-size:14px;">Open details</a></p>`
     : "";
 
   const html = `<!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><title>${safeTitle}</title></head>
-<body style="margin:0;padding:32px 16px;background:#f4f6fa;color:#181c24;font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">
-  <div style="max-width:540px;margin:0 auto;background:#ffffff;border:1px solid #e1e5ed;border-radius:12px;padding:28px;box-shadow:0 1px 3px rgba(15,23,42,0.05);">
-    <p style="margin:0 0 12px;font-size:13px;color:#5c6678;font-weight:500;">${safeBrand} · ${safeCategory}</p>
-    <h1 style="margin:0 0 12px;font-size:20px;line-height:1.3;font-weight:600;color:#181c24;">${safeTitle}</h1>
-    <p style="margin:0;font-size:15px;line-height:1.6;color:#465063;">${safeBody}</p>
+<body style="margin:0;padding:32px 16px;background:#09090b;color:#f4f4f6;font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">
+  <div style="max-width:540px;margin:0 auto;background:#111115;border:1px solid #27272e;border-radius:12px;padding:28px;">
+    <p style="margin:0 0 12px;font-size:13px;color:#9a9aa6;font-weight:500;">${safeBrand} · ${safeCategory}</p>
+    <h1 style="margin:0 0 12px;font-size:20px;line-height:1.3;font-weight:600;color:#f4f4f6;">${safeTitle}</h1>
+    <p style="margin:0;font-size:15px;line-height:1.6;color:#c6c6d0;">${safeBody}</p>
     ${cta}
-    <hr style="border:0;border-top:1px solid #e9edf3;margin:28px 0 16px;"/>
-    <p style="margin:0;font-size:12px;color:#717c8f;">You received this ${safeCategory} notification from ${safeBrand}. Manage your notification preferences inside the app bell.</p>
+    <hr style="border:0;border-top:1px solid #222228;margin:28px 0 16px;"/>
+    <p style="margin:0;font-size:12px;color:#7a7a86;">You received this ${safeCategory} notification from ${safeBrand}. Manage your notification preferences inside the app bell.</p>
   </div>
 </body>
 </html>`;

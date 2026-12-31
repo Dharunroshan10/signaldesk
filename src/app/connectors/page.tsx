@@ -1,6 +1,6 @@
 "use client";
 
-import { Play } from "lucide-react";
+import { Code2, CreditCard, Database, Flame, Play, Terminal } from "lucide-react";
 import { useEffect, useState } from "react";
 import { CopyButton } from "@/components/CopyButton";
 import { formatRelativeTime, statusChipClass } from "@/lib/format";
@@ -20,6 +20,19 @@ interface WorkspaceInfo {
   name: string;
   publicKey: string;
   webhookSecretPreview: string;
+}
+
+function getConnectorIcon(type: string) {
+  switch (type) {
+    case "supabase":
+      return Database;
+    case "firebase":
+      return Flame;
+    case "stripe":
+      return CreditCard;
+    default:
+      return Code2;
+  }
 }
 
 export default function ConnectorsPage() {
@@ -95,7 +108,6 @@ export default function ConnectorsPage() {
 // URL: ${webhookUrls.supabase}
 // Header: x-webhook-secret: <your whsec_ secret from Settings>
 
-// Example payload sent automatically by Supabase:
 {
   "type": "INSERT",
   "table": "profiles",
@@ -109,9 +121,8 @@ export default function ConnectorsPage() {
 }`,
     },
     firebase: {
-      label: "Firebase Cloud Function v2 (Auth onCreate / Firestore)",
-      code: `import { onRequest } from "firebase-functions/v2/https";
-import * as functions from "firebase-functions/v1";
+      label: "Firebase Cloud Function (Auth onCreate / Firestore)",
+      code: `import * as functions from "firebase-functions/v1";
 
 export const syncUserToSignalDesk = functions.auth.user().onCreate(async (user) => {
   await fetch("${webhookUrls.firebase}", {
@@ -134,31 +145,17 @@ export const syncUserToSignalDesk = functions.auth.user().onCreate(async (user) 
       label: "Stripe Webhook (checkout, subscriptions, failed invoices)",
       code: `// Stripe Dashboard → Developers → Webhooks → Add endpoint
 // Endpoint URL: ${webhookUrls.stripe}
-// Events to select:
+// Events:
 //   - checkout.session.completed
 //   - customer.subscription.created / updated / deleted
 //   - invoice.payment_failed
 //   - invoice.paid
 //
-// Pass client_reference_id or metadata.userId = your app user ID
-// so SignalDesk matches the Stripe customer to your Supabase/Firebase user.`,
+// Pass client_reference_id or metadata.userId = your app user ID`,
     },
     custom_api: {
-      label: "Embeddable Notification Bell (<script> tag) + REST API",
-      code: `<!-- 1. Drop the real-time Notification Bell into any SaaS app -->
-<div id="notification-bell"></div>
-<script src="${origin}/api/sdk/bell.js"></script>
-<script>
-  window.SignalDeskBell.init({
-    publicKey: "${pk}",
-    userId: "YOUR_USER_ID",
-    apiBase: "${origin}",
-    container: "#notification-bell"
-  });
-</script>
-
-// 2. Sync users or track events from Node / Python / Go
-await fetch("${origin}/api/v1/users/identify", {
+      label: "Server REST API (Node / Python / Go)",
+      code: `await fetch("${origin}/api/v1/users/identify", {
   method: "POST",
   headers: {
     "Authorization": "Bearer sk_live_...",
@@ -197,7 +194,7 @@ await fetch("${origin}/api/v1/events/track", {
         <div className="page-header-copy">
           <h1>Connectors</h1>
           <p className="page-subtitle">
-            Connect Supabase, Firebase, Stripe, or any backend via webhook and drop in the Bell SDK.
+            Connect any frontend site with one script tag, or wire up Supabase, Firebase, Stripe, and REST APIs.
           </p>
         </div>
       </div>
@@ -207,51 +204,65 @@ await fetch("${origin}/api/v1/events/track", {
       <section className="panel">
         <div className="panel-head">
           <div className="row-wrap">
-            <span className="panel-title">No backend? 1-tag web install (public key only)</span>
-            <span className="chip chip-ok">Zero server setup</span>
+            <span className="stat-icon" aria-hidden="true">
+              <Terminal size={14} />
+            </span>
+            <span className="panel-title">No backend? 1-tag web install</span>
+            <span className="chip chip-ok">Public key only</span>
           </div>
           <CopyButton value={oneTagSnippet} label="Copy tag" />
         </div>
         <div className="panel-pad stack-sm">
           <p className="field-hint" style={{ color: "var(--color-ink-2)" }}>
-            Paste this single script into any website or frontend app (HTML, React, Next.js, Webflow, Framer). No Supabase, Firebase, or backend required. It auto-assigns a unique visitor ID, syncs the user into your CRM, and mounts a real-time floating notification bell.
+            Paste before <code>&lt;/body&gt;</code> on any HTML, React, Next.js, Webflow, or Framer site. Automatically creates a unique visitor ID, syncs the user into your CRM, and renders a live floating notification bell.
           </p>
           <pre className="code-block">{oneTagSnippet}</pre>
           <span className="field-hint">
-            Optional attributes: <code>data-user-id</code>, <code>data-user-email</code>, <code>data-user-name</code>, <code>data-plan</code>, <code>data-container=&quot;#my-bell&quot;</code>. Trigger events anytime with <code>window.SignalDeskBell.track(&quot;button_clicked&quot;)</code>.
+            Optional: <code>data-user-id</code>, <code>data-user-email</code>, <code>data-user-name</code>, <code>data-plan</code>, <code>data-container=&quot;#my-bell&quot;</code>. Track events via <code>window.SignalDeskBell.track(&quot;event_name&quot;)</code>.
           </span>
         </div>
       </section>
 
-      <section className="panel-grid stat-strip" aria-label="Connector status">
-        {connectors.map((c) => (
-          <button
-            key={c.id}
-            type="button"
-            className="stat-cell"
-            onClick={() => {
-              setActiveTab(c.type);
-              setTestResult(null);
-            }}
-            style={{
-              textAlign: "left",
-              cursor: "pointer",
-              background:
-                activeTab === c.type ? "var(--color-accent-soft)" : "var(--color-paper-2)",
-              borderColor:
-                activeTab === c.type ? "var(--color-accent-border)" : "var(--color-rule)",
-            }}
-          >
-            <div className="row-between" style={{ width: "100%", flexWrap: "nowrap", gap: "var(--space-xs)" }}>
-              <span className="stat-label" style={{ color: "var(--color-ink)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                {c.name}
-              </span>
-              <span className={statusChipClass(c.status)}>{c.status.replace(/_/g, " ")}</span>
-            </div>
-            <span className="stat-value">{c.eventsReceived}</span>
-            <span className="stat-note">last sync: {formatRelativeTime(c.lastSyncedAt)}</span>
-          </button>
-        ))}
+      <section className="panel-grid stat-strip" aria-label="Backend connectors">
+        {connectors.map((c) => {
+          const Icon = getConnectorIcon(c.type);
+          const isSelected = activeTab === c.type;
+          return (
+            <button
+              key={c.id}
+              type="button"
+              className="stat-cell"
+              onClick={() => {
+                setActiveTab(c.type);
+                setTestResult(null);
+              }}
+              style={{
+                textAlign: "left",
+                cursor: "pointer",
+                background: isSelected ? "var(--color-paper-3)" : "var(--color-paper-2)",
+                borderColor: isSelected ? "var(--color-accent)" : "var(--color-rule)",
+              }}
+            >
+              <div className="stat-head">
+                <div className="nav-link-inner">
+                  <span className="stat-icon" aria-hidden="true">
+                    <Icon size={14} />
+                  </span>
+                  <span className="stat-label" style={{ color: "var(--color-ink)", whiteSpace: "nowrap" }}>
+                    {c.type === "custom_api" ? "REST API" : c.name}
+                  </span>
+                </div>
+                <span className={statusChipClass(c.status)}>
+                  {c.status === "connected" ? "live" : "idle"}
+                </span>
+              </div>
+              <div className="stack-xs" style={{ gap: "2px" }}>
+                <span className="stat-value">{c.eventsReceived}</span>
+                <span className="stat-note">last sync: {formatRelativeTime(c.lastSyncedAt)}</span>
+              </div>
+            </button>
+          );
+        })}
       </section>
 
       {loading && !activeConnector ? (
@@ -286,7 +297,7 @@ await fetch("${origin}/api/v1/events/track", {
                 <CopyButton value={webhookUrls[activeTab]} label="Copy URL" />
               </div>
               <span className="field-hint">
-                Verify webhook requests with header <code>x-webhook-secret</code> ({workspace?.webhookSecretPreview}).
+                Verify requests using header <code>x-webhook-secret</code> ({workspace?.webhookSecretPreview}).
               </span>
             </div>
 
