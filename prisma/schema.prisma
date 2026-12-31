@@ -1,0 +1,184 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Workspace {
+  id              String           @id @default(cuid())
+  name            String
+  slug            String           @unique
+  publicKey       String           @unique
+  secretKey       String           @unique
+  webhookSecret   String
+  emailProvider   String           @default("sandbox") // sandbox | resend | smtp
+  emailFrom       String           @default("notifications@example.com")
+  emailConfigJson String           @default("{}")
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  connectors      Connector[]
+  endUsers        EndUser[]
+  segments        Segment[]
+  eventLogs       EventLog[]
+  automations     AutomationRule[]
+  campaigns       Campaign[]
+  notifications   Notification[]
+}
+
+model Connector {
+  id             String    @id @default(cuid())
+  workspaceId    String
+  type           String // supabase | firebase | stripe | custom_api
+  name           String
+  status         String    @default("not_configured") // connected | not_configured | error
+  configJson     String    @default("{}")
+  eventsReceived Int       @default(0)
+  lastSyncedAt   DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  workspace      Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, type])
+  @@index([workspaceId])
+}
+
+model EndUser {
+  id              String         @id @default(cuid())
+  workspaceId     String
+  externalId      String
+  email           String?
+  name            String?
+  source          String         @default("api") // supabase | firebase | stripe | api | manual
+  plan            String         @default("free")
+  billingStatus   String         @default("none") // none | trialing | active | past_due | canceled
+  mrrCents        Int            @default(0)
+  credits         Int?
+  tagsJson        String         @default("[]")
+  attributesJson  String         @default("{}")
+  preferencesJson String         @default("{\"inApp\":true,\"email\":true,\"categories\":{\"product\":true,\"billing\":true,\"system\":true,\"marketing\":true}}")
+  lastActiveAt    DateTime?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  workspace       Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  eventLogs       EventLog[]
+  notifications   Notification[]
+
+  @@unique([workspaceId, externalId])
+  @@index([workspaceId, plan])
+  @@index([workspaceId, billingStatus])
+  @@index([workspaceId, source])
+  @@index([workspaceId, email])
+}
+
+model Segment {
+  id          String           @id @default(cuid())
+  workspaceId String
+  name        String
+  description String           @default("")
+  matchType   String           @default("all") // all | any
+  rulesJson   String           @default("[]")
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  workspace   Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  automations AutomationRule[]
+  campaigns   Campaign[]
+
+  @@index([workspaceId])
+}
+
+model EventLog {
+  id                   String    @id @default(cuid())
+  workspaceId          String
+  endUserId            String?
+  externalUserId       String?
+  source               String // supabase | firebase | stripe | api | playground | test
+  eventName            String
+  payloadJson          String    @default("{}")
+  processed            Boolean   @default(true)
+  automationsTriggered Int       @default(0)
+  createdAt            DateTime  @default(now())
+  workspace            Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  endUser              EndUser?  @relation(fields: [endUserId], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, createdAt])
+  @@index([workspaceId, eventName])
+}
+
+model AutomationRule {
+  id                String     @id @default(cuid())
+  workspaceId       String
+  name              String
+  description       String     @default("")
+  enabled           Boolean    @default(true)
+  triggerEvent      String
+  segmentId         String?
+  channelsJson      String     @default("[\"in_app\"]")
+  category          String     @default("system") // product | billing | system | marketing
+  titleTemplate     String
+  bodyTemplate      String
+  actionUrlTemplate String?
+  runsCount         Int        @default(0)
+  lastRunAt         DateTime?
+  createdAt         DateTime   @default(now())
+  updatedAt         DateTime   @updatedAt
+  workspace         Workspace  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  segment           Segment?   @relation(fields: [segmentId], references: [id], onDelete: SetNull)
+  campaigns         Campaign[]
+
+  @@index([workspaceId, triggerEvent])
+}
+
+model Campaign {
+  id               String          @id @default(cuid())
+  workspaceId      String
+  name             String
+  type             String          @default("broadcast") // broadcast | direct | automation
+  segmentId        String?
+  automationRuleId String?
+  channelsJson     String          @default("[\"in_app\"]")
+  category         String          @default("product") // product | billing | system | marketing
+  title            String
+  body             String
+  actionUrl        String?
+  status           String          @default("sent") // sent | draft
+  recipientCount   Int             @default(0)
+  deliveredCount   Int             @default(0)
+  readCount        Int             @default(0)
+  failedCount      Int             @default(0)
+  createdAt        DateTime        @default(now())
+  workspace        Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  segment          Segment?        @relation(fields: [segmentId], references: [id], onDelete: SetNull)
+  automationRule   AutomationRule? @relation(fields: [automationRuleId], references: [id], onDelete: SetNull)
+  notifications    Notification[]
+
+  @@index([workspaceId, createdAt])
+}
+
+model Notification {
+  id                String    @id @default(cuid())
+  workspaceId       String
+  campaignId        String?
+  endUserId         String
+  channel           String // in_app | email
+  category          String    @default("product") // product | billing | system | marketing
+  title             String
+  body              String
+  actionUrl         String?
+  metadataJson      String    @default("{}")
+  status            String    @default("delivered") // delivered | read | archived | failed | skipped_preference | sandbox_captured
+  providerMessageId String?
+  errorMessage      String?
+  readAt            DateTime?
+  archivedAt        DateTime?
+  createdAt         DateTime  @default(now())
+  workspace         Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  campaign          Campaign? @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  endUser           EndUser   @relation(fields: [endUserId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, endUserId, channel, createdAt])
+  @@index([workspaceId, status, createdAt])
+  @@index([campaignId])
+}
